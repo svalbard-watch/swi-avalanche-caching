@@ -21,3 +21,9 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: swi-avalanche-caching:ci
+
+      # Smoke: the image starts Python and imports the job with its GDAL-backed libraries.
+      - name: Smoke test the image
+        run: docker run --rm --entrypoint python swi-avalanche-caching:ci -c "import main, geopandas, rasterio; print('import ok')"

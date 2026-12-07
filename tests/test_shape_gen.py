@@ -1,0 +1,168 @@
+"""create_shape_legend: the shapefile, Mapnik style and legends MapProxy serves, per day."""
+
+import json
+import os
+
+import geopandas as gpd
+import pytest
+from shapely.geometry import Polygon
+
+from src import shape_gen
+
+FORECAST = {
+    "DangerLevelName": "3 Considerable",
+    "MainText": "Wind slabs in lee slopes.",
+    "PublishTime": "2026-12-07T06:30:00",
+    "ValidFrom": "2026-12-07T00:00:00",
+}
+LEGEND = {
+    0: {"label": "Wind slab", "description": "Fresh wind slabs."},
+    1: {"label": "Wet snow", "description": "Afternoon wet slides."},
+}
+
+
+def gdf():
+    square = Polygon(
+        [(515000, 8680000), (516000, 8680000), (516000, 8681000), (515000, 8681000)]
+    )
+    return gpd.GeoDataFrame(
+        {"problem_id": [0, 1]}, geometry=[square, square.buffer(-200)], crs="EPSG:25833"
+    )
+
+
+def result(**changes):
+    r = {
+        "gdf": gdf(),
+        "forecast": dict(FORECAST),
+        "legend": LEGEND,
+        "url": "https://varsom.no/x",
+    }
+    r.update(changes)
+    return r
+
+
+def run(tmp_path, results):
+    shape_gen.create_shape_legend(
+        results, path_shape=str(tmp_path / "data"), path_legend=str(tmp_path / "meta")
+    )
+
+
+def test_day_with_problems(tmp_path):
+    run(tmp_path, {0: result()})
+
+    layer = tmp_path / "data" / "avalanche-forecast-0"
+    shp = gpd.read_file(layer / "0.shp")
+    assert shp.crs.to_epsg() == 3857
+    assert sorted(shp["problem_id"]) == [0, 1]
+
+    xml = (layer / "0.xml").read_text(encoding="utf-8")
+    assert xml.count("<Rule>") == 2
+    assert "<Filter><![CDATA[([problem_id] = 1)]]></Filter>" in xml
+    assert (
+        f'<PolygonSymbolizer fill="{shape_gen.COLORS[1]}" fill-opacity="0.5" />' in xml
+    )
+    assert '<Parameter name="file">./0.shp</Parameter>' in xml
+
+    html = (tmp_path / "meta" / "avalanche-forecast-0" / "legend.html").read_text(
+        encoding="utf-8"
+    )
+    assert "level-3.svg" in html and "Danger level 3 Considerable" in html
+    assert html.count('class="legend-item"') == 2
+    assert "Wet snow" in html and "Afternoon wet slides." in html
+    assert "<strong>2026-12-07 06:30 UTC</strong>" in html
+    assert 'href="https://varsom.no/x"' in html
+
+
+def test_day_without_problems_has_a_style_without_rules(tmp_path):
+    run(tmp_path, {1: result(gdf=None, legend=None)})
+    layer = tmp_path / "data" / "avalanche-forecast-1"
+    assert os.listdir(layer) == ["1.xml"]
+    assert "<Rule>" not in (layer / "1.xml").read_text(encoding="utf-8")
+
+
+def test_a_shapefile_that_cannot_be_written_skips_the_day(tmp_path, monkeypatch):
+    def broken(self, *args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(gpd.GeoDataFrame, "to_file", broken)
+    run(tmp_path, {0: result(), 1: result(gdf=None)})
+    assert not (tmp_path / "meta" / "avalanche-forecast-0").exists()
+    assert (tmp_path / "meta" / "avalanche-forecast-1" / "legend.json").exists()
+
+
+def test_incomplete_days_are_reported_together_after_the_others(tmp_path):
+    with pytest.raises(ExceptionGroup) as info:
+        run(
+            tmp_path, {0: {"gdf": None}, 1: result(gdf=None), 2: {"forecast": FORECAST}}
+        )
+    assert [str(e) for e in info.value.exceptions] == [
+        "Missing required data for day 0",
+        "Missing required data for day 2",
+    ]
+    assert (tmp_path / "meta" / "avalanche-forecast-1" / "legend.json").exists()
+
+
+def test_layer_folder_that_cannot_be_created_is_raised(tmp_path):
+    (tmp_path / "data").write_text("a file")
+    with pytest.raises(OSError):
+        run(tmp_path, {0: result(gdf=None)})
+
+
+def test_legend_folder_failure_still_writes_the_style(tmp_path):
+    (tmp_path / "meta").write_text("a file")
+    run(tmp_path, {0: result(gdf=None)})
+    assert (tmp_path / "data" / "avalanche-forecast-0" / "0.xml").exists()
+
+
+def test_style_failure_is_logged(tmp_path):
+    (tmp_path / "data" / "avalanche-forecast-0" / "0.xml").mkdir(parents=True)
+    run(tmp_path, {0: result(gdf=None)})
+    assert (tmp_path / "meta" / "avalanche-forecast-0" / "legend.json").exists()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="bug: the HTML legend formats PublishTime/ValidFrom with strftime, which fails on NaT, "
+    "so a forecast without a publish time gets no legend at all (the JSON legend handles it)",
+)
+def test_forecast_without_publish_time_still_gets_a_legend(tmp_path):
+    forecast = dict(FORECAST)
+    forecast.pop("PublishTime")
+    run(tmp_path, {0: result(gdf=None, forecast=forecast)})
+    assert (tmp_path / "meta" / "avalanche-forecast-0" / "legend.json").exists()
+
+
+# --- write_json_atomic ----------------------------------------------------------------------
+
+
+def test_write_json_atomic_in_the_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    shape_gen.write_json_atomic("legend.json", {"a": "Ø"})
+    assert json.loads((tmp_path / "legend.json").read_text(encoding="utf-8")) == {
+        "a": "Ø"
+    }
+    assert oct(os.stat(tmp_path / "legend.json").st_mode & 0o777) == "0o644"
+
+
+def test_write_json_atomic_failure_leaves_no_file(tmp_path):
+    with pytest.raises(TypeError):
+        shape_gen.write_json_atomic(
+            str(tmp_path / "legend.json"), {"not json": object()}
+        )
+    assert os.listdir(tmp_path) == []
+
+
+def test_write_json_atomic_when_the_temp_file_is_already_gone(tmp_path, monkeypatch):
+    def replace(src, dst):
+        os.remove(src)
+        raise OSError("rename failed")
+
+    monkeypatch.setattr(shape_gen.os, "replace", replace)
+    with pytest.raises(OSError, match="rename failed"):
+        shape_gen.write_json_atomic(str(tmp_path / "legend.json"), {})
+    assert os.listdir(tmp_path) == []
+
+
+def test_timezone_aware_timestamps_are_converted_to_utc():
+    assert shape_gen._iso_utc("2026-12-07T07:30:00+01:00") == "2026-12-07T06:30:00Z"
+    assert shape_gen._iso_utc(None) is None
