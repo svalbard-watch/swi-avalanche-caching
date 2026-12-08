@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.0...0.3.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **docker:** rebuild the image for OS security fixes ([81d38c1](https://github.com/svalbard-watch/swi-avalanche-caching/commit/81d38c1830b33cdcc47721a39fc989aafa3b2c17))
+* **docker:** rebuild the image for OS security fixes ([8768604](https://github.com/svalbard-watch/swi-avalanche-caching/commit/876860448e1d1093af8fa69c2b1c9c1fb77d213b))
+
 ## [0.3.0](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.2.2...0.3.0) (2026-11-21)
 
 
