@@ -184,6 +184,38 @@ def test_unreadable_dem_fails_loudly(tmp_path, managed, method):
         getattr(maps, method)()
 
 
+# --- aspect sectors --------------------------------------------------------------------------
+
+SECTORS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+
+
+@pytest.mark.parametrize(
+    "aspect, sector",
+    [
+        (0.0, "N"),
+        (22.4, "N"),
+        (22.5, "NE"),
+        (44.0, "NE"),
+        (90.0, "E"),
+        (337.4, "NW"),
+        (337.5, "N"),
+        (359.9, "N"),
+        (360.0, "N"),  # what a tiny negative angle becomes after "% 360"
+    ],
+)
+def test_aspect_sector_boundaries(aspect, sector):
+    found = [o for o in SECTORS if mc._aspect_mask(np.float32(aspect), [o])]
+    assert found == [sector]
+
+
+def test_aspect_sectors_share_the_circle_equally():
+    angles = np.arange(0, 360, 0.5)
+    masks = np.array([mc._aspect_mask(angles, [o]) for o in SECTORS])
+    assert (masks.sum(axis=0) == 1).all()  # every angle in exactly one sector
+    assert (masks.sum(axis=1) == 90).all()  # 45 degrees each
+    assert mc._aspect_mask(angles, SECTORS).all()
+
+
 # --- steepness contours ---------------------------------------------------------------------
 
 
@@ -195,7 +227,7 @@ def contour(path):
 
 def test_contour_of_every_steep_slope_covers_all_faces(maps, managed):
     path = maps.get_steepness_contour(25, 65)
-    assert path == str(managed / "DTM50_steepness_contour_25_65___.shp")
+    assert path == str(managed / "DTM50_steepness_contour_25_65____v2.shp")
     gdf = contour(path)
     assert gdf.crs.to_epsg() == 25833
     minx, miny, maxx, maxy = gdf.total_bounds
@@ -218,7 +250,7 @@ def test_orientation_keeps_only_that_face(maps, orientation, side):
 
 def test_two_orientations_are_combined(maps, managed):
     path = maps.get_steepness_contour(25, 65, orientations=["S", "N"])
-    assert path.endswith("DTM50_steepness_contour_25_65_N_S__.shp")
+    assert path.endswith("DTM50_steepness_contour_25_65_N_S___v2.shp")
     area = contour(path).union_all()
     assert area.contains(FACE_POINTS["N"]) and area.contains(FACE_POINTS["S"])
     assert not area.intersects(FACE_POINTS["E"]) and not area.intersects(

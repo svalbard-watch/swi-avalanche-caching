@@ -23,16 +23,29 @@ def _safe_extractall(zip_ref, target_dir):
     zip_ref.extractall(target_dir)
 
 
-ORIENTATION_RANGES = {
-    "N": [(315, 360), (0, 45)],
-    "NE": [(45, 90)],
-    "E": [(90, 135)],
-    "SE": [(135, 180)],
-    "S": [(180, 225)],
-    "SW": [(225, 270)],
-    "W": [(270, 315)],
-    "NW": [(315, 360)],
+# Compass direction, in degrees, at the middle of each of the eight 45 degree aspect sectors
+ORIENTATION_CENTRES = {
+    "N": 0,
+    "NE": 45,
+    "E": 90,
+    "SE": 135,
+    "S": 180,
+    "SW": 225,
+    "W": 270,
+    "NW": 315,
 }
+
+# Part of the contour file names. Contours are cached on a persistent volume, so bump this
+# whenever the terrain selection changes, or the old shapes would be served forever.
+CONTOUR_VERSION = 2
+
+
+def _aspect_mask(aspect, orientations):
+    """Cells whose aspect lies in any of the sectors, each [centre - 22.5, centre + 22.5)."""
+    mask = np.zeros(np.shape(aspect), dtype=bool)
+    for orientation in orientations:
+        mask |= (aspect - ORIENTATION_CENTRES[orientation] + 22.5) % 360 < 45
+    return mask
 
 
 class MapsCaching:
@@ -379,15 +392,7 @@ class MapsCaching:
                 if orientations:
                     with rasterio.open(aspect_path) as src_aspect:
                         aspect = src_aspect.read(1)
-                        orientation_mask = np.zeros_like(aspect, dtype=bool)
-                        for orientation in orientations:
-                            for min_aspect, max_aspect in ORIENTATION_RANGES[
-                                orientation
-                            ]:
-                                orientation_mask |= (aspect >= min_aspect) & (
-                                    aspect < max_aspect
-                                )
-                        mask = mask & orientation_mask
+                        mask = mask & _aspect_mask(aspect, orientations)
 
                 if elevation_start is not None or elevation_end is not None:
                     with rasterio.open(self.DEM_path) as src_dem:
@@ -424,7 +429,14 @@ class MapsCaching:
 
                 gdf = gpd.GeoDataFrame({"geometry": polygons}, crs=src_steepness.crs)
 
-                contour_filename = f"{res}_steepness_contour_{min_steepness}_{max_steepness}_{'_'.join(sorted(orientations)) if orientations else ''}_{elevation_start or ''}_{elevation_end or ''}.shp"
+                contour_filename = self._contour_filename(
+                    min_steepness,
+                    max_steepness,
+                    res,
+                    orientations,
+                    elevation_start,
+                    elevation_end,
+                )
                 contour_path = os.path.join(self.path, "managed", contour_filename)
                 gdf.to_file(contour_path, driver="ESRI Shapefile")
 
@@ -437,6 +449,18 @@ class MapsCaching:
         except Exception as e:
             self.logger.error(f"Failed to create steepness contour: {e}")
             raise RuntimeError("Steepness contour computation failed") from e
+
+    def _contour_filename(
+        self,
+        min_steepness,
+        max_steepness,
+        res,
+        orientations,
+        elevation_start,
+        elevation_end,
+    ):
+        """Name of the cached contour file for one terrain selection."""
+        return f"{res}_steepness_contour_{min_steepness}_{max_steepness}_{'_'.join(sorted(orientations)) if orientations else ''}_{elevation_start or ''}_{elevation_end or ''}_v{CONTOUR_VERSION}.shp"
 
     def _compute_aspect_raster(self, res="DTM50"):
         """
@@ -602,7 +626,14 @@ class MapsCaching:
             str or None: The file path to the steepness contour shapefile if available or successfully created. Returns None if
                          the creation fails or the contour file is not available.
         """
-        contour_filename = f"{res}_steepness_contour_{min_steepness}_{max_steepness}_{'_'.join(sorted(orientations)) if orientations else ''}_{elevation_start or ''}_{elevation_end or ''}.shp"
+        contour_filename = self._contour_filename(
+            min_steepness,
+            max_steepness,
+            res,
+            orientations,
+            elevation_start,
+            elevation_end,
+        )
         contour_path = os.path.join(self.path, "managed", contour_filename)
 
         self.logger.info(f"Checking for existing contour file at {contour_path}")
