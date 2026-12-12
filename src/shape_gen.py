@@ -54,9 +54,9 @@ def _iso_utc(value: Any) -> str | None:
     return None if ts is None else ts.tz_convert(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _format_oslo(ts: datetime, pattern: str = "%Y-%m-%d %H:%M %Z") -> str:
+def _format_oslo(ts: datetime | None, pattern: str = "%Y-%m-%d %H:%M %Z") -> str:
     """Format a time zone aware timestamp in Norwegian time (CET or CEST)."""
-    return ts.astimezone(OSLO).strftime(pattern)
+    return "unknown" if ts is None else ts.astimezone(OSLO).strftime(pattern)
 
 
 def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:

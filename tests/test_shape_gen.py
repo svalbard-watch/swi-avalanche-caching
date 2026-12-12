@@ -168,16 +168,14 @@ def test_style_failure_is_logged(tmp_path):
     assert (tmp_path / "meta" / "avalanche-forecast-0" / "legend.json").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug: the HTML legend formats PublishTime/ValidFrom with strftime, which fails on NaT, "
-    "so a forecast without a publish time gets no legend at all (the JSON legend handles it)",
-)
-def test_forecast_without_publish_time_still_gets_a_legend(tmp_path):
-    forecast = dict(FORECAST)
-    forecast.pop("PublishTime")
+@pytest.mark.parametrize("value", [None, "NA"])
+def test_forecast_without_times_still_gets_a_legend(tmp_path, value):
+    forecast = dict(FORECAST, PublishTime=value, ValidFrom=value)
     run(tmp_path, {0: result(gdf=None, forecast=forecast)})
-    assert (tmp_path / "meta" / "avalanche-forecast-0" / "legend.json").exists()
+    legend_dir = tmp_path / "meta" / "avalanche-forecast-0"
+    html = (legend_dir / "legend.html").read_text(encoding="utf-8")
+    assert html.count("<strong>unknown</strong>") == 2
+    assert (legend_dir / "legend.json").exists()
 
 
 # --- write_json_atomic ----------------------------------------------------------------------
