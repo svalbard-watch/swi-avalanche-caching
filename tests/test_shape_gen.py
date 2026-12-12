@@ -187,3 +187,19 @@ def test_write_json_atomic_when_the_temp_file_is_already_gone(tmp_path, monkeypa
 def test_timezone_aware_timestamps_are_converted_to_utc():
     assert shape_gen._iso_utc("2026-12-07T07:30:00+01:00") == "2026-12-07T06:30:00Z"
     assert shape_gen._iso_utc(None) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("2026-01-15T15:35:16", "2026-01-15T14:35:16Z"),  # winter, UTC+1
+        ("2026-04-20T15:35:16", "2026-04-20T13:35:16Z"),  # summer, UTC+2
+        ("2026-04-20T00:00:00", "2026-04-19T22:00:00Z"),
+        ("2026-10-25T02:30:00", "2026-10-25T00:30:00Z"),  # hour that occurs twice
+        ("2026-03-29T02:30:00", "2026-03-29T01:00:00Z"),  # hour that does not exist
+        ("NA", None),
+        ("not a time", None),
+    ],
+)
+def test_timestamps_without_an_offset_are_norwegian_time(value, expected):
+    assert shape_gen._iso_utc(value) == expected
