@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import UTC, datetime
 
 import geopandas as gpd
 import pytest
@@ -69,8 +70,34 @@ def test_day_with_problems(tmp_path):
     assert "level-3.svg" in html and "Danger level 3 Considerable" in html
     assert html.count('class="legend-item"') == 2
     assert "Wet snow" in html and "Afternoon wet slides." in html
-    assert "<strong>2026-12-07 06:30 UTC</strong>" in html
+    assert "<strong>2026-12-07 06:30 CET</strong>" in html
+    assert "<strong>2026-12-07</strong>" in html
     assert 'href="https://varsom.no/x"' in html
+
+
+@pytest.mark.parametrize(
+    ("published", "shown"),
+    [
+        ("2026-04-20T15:35:16", "2026-04-20 15:35 CEST"),
+        ("2026-04-20T13:35:16+00:00", "2026-04-20 15:35 CEST"),
+    ],
+)
+def test_html_legend_is_in_norwegian_time(tmp_path, monkeypatch, published, shown):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 4, 20, 22, 30, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(shape_gen, "datetime", Clock)
+    forecast = dict(FORECAST, PublishTime=published, ValidFrom="2026-04-21T00:00:00")
+    run(tmp_path, {0: result(gdf=None, forecast=forecast)})
+    html = (tmp_path / "meta" / "avalanche-forecast-0" / "legend.html").read_text(
+        encoding="utf-8"
+    )
+    assert "<strong>2026-04-21 00:30 CEST</strong>" in html  # updated
+    assert f"<strong>{shown}</strong>" in html  # published
+    assert "<strong>2026-04-21</strong>" in html  # valid for
+    assert "UTC" not in html
 
 
 def test_every_output_credits_the_data_providers(tmp_path):

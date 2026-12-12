@@ -54,6 +54,11 @@ def _iso_utc(value: Any) -> str | None:
     return None if ts is None else ts.tz_convert(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _format_oslo(ts: datetime, pattern: str = "%Y-%m-%d %H:%M %Z") -> str:
+    """Format a time zone aware timestamp in Norwegian time (CET or CEST)."""
+    return ts.astimezone(OSLO).strftime(pattern)
+
+
 def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:
     """Build the JSON legend (schema version 1) for one forecast day."""
     forecast = ar["forecast"]
@@ -255,8 +260,8 @@ def create_shape_legend(
             legend_file_html += f"""
     
     This layer was updated on
-    <strong>{datetime.now(UTC).strftime("%Y-%m-%d %H:%M")} UTC</strong> based on the avalanche forecast
-    published by <strong>NVE / Varsom.no</strong> on the <strong>{pd.to_datetime(ar["forecast"].get("PublishTime", "NA")).strftime("%Y-%m-%d %H:%M")} UTC</strong>. It is valid for the <strong>{pd.to_datetime(ar["forecast"].get("ValidFrom", "NA")).strftime("%Y-%m-%d")}</strong>
+    <strong>{_format_oslo(datetime.now(UTC))}</strong> based on the avalanche forecast
+    published by <strong>NVE / Varsom.no</strong> on the <strong>{_format_oslo(_parse_nve_time(ar["forecast"].get("PublishTime")))}</strong>. It is valid for the <strong>{_format_oslo(_parse_nve_time(ar["forecast"].get("ValidFrom")), "%Y-%m-%d")}</strong>
     <br>
     {CREDIT} (<a href="{NLOD_URL}" target="_blank" rel="noopener noreferrer">NLOD</a>).
     <a href="{TERRAIN_MODEL_URL}" target="_blank" rel="noopener noreferrer">{TERRAIN_CREDIT}</a>.
