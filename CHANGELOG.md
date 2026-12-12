@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.2](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.1...0.3.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* avalanche elevation bands, aspect sectors and credits ([6b2b60e](https://github.com/svalbard-watch/swi-avalanche-caching/commit/6b2b60e6299da9f92be5514c522dbb075b43df75))
+* credit Svalbard Watch, NVE and the Norwegian Polar Institute ([242f912](https://github.com/svalbard-watch/swi-avalanche-caching/commit/242f912517a5df4b597ff8a801a9e94659db777e))
+* select the exposed heights the way NVE describes them ([05ed8cc](https://github.com/svalbard-watch/swi-avalanche-caching/commit/05ed8cc73eeb956430b84fe29569877ef3ff81e8))
+* use 45 degree aspect sectors centred on each compass direction ([f87a6af](https://github.com/svalbard-watch/swi-avalanche-caching/commit/f87a6afe5889381339cca5fa211e4bb3966b7402))
+
 ## [0.3.1](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.0...0.3.1) (2026-12-08)
 
 
