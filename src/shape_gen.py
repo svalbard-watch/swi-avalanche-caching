@@ -3,6 +3,7 @@ import os
 import tempfile
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from loguru import logger
@@ -29,16 +30,33 @@ ATTRIBUTION = (
 )
 
 
-def _iso_utc(value: Any) -> str | None:
-    """Format a timestamp as UTC ISO 8601 with a Z suffix, or None if unusable."""
+# NVE sends its times as Norwegian local time, without an offset
+OSLO = ZoneInfo("Europe/Oslo")
+
+
+def _parse_nve_time(value: Any) -> pd.Timestamp | None:
+    """Read an NVE timestamp as a time zone aware one, or None if unusable."""
     try:
         ts = pd.to_datetime(value)
     except (ValueError, TypeError):
         return None
     if pd.isna(ts):
         return None
-    ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
-    return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+    if ts.tzinfo is None:
+        # The two hours a year that the clock change makes ambiguous or skips
+        ts = ts.tz_localize(OSLO, ambiguous=True, nonexistent="shift_forward")
+    return ts
+
+
+def _iso_utc(value: Any) -> str | None:
+    """Format a timestamp as UTC ISO 8601 with a Z suffix, or None if unusable."""
+    ts = _parse_nve_time(value)
+    return None if ts is None else ts.tz_convert(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _format_oslo(ts: datetime | None, pattern: str = "%Y-%m-%d %H:%M %Z") -> str:
+    """Format a time zone aware timestamp in Norwegian time (CET or CEST)."""
+    return "unknown" if ts is None else ts.astimezone(OSLO).strftime(pattern)
 
 
 def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:
@@ -242,8 +260,8 @@ def create_shape_legend(
             legend_file_html += f"""
     
     This layer was updated on
-    <strong>{datetime.now(UTC).strftime("%Y-%m-%d %H:%M")} UTC</strong> based on the avalanche forecast
-    published by <strong>NVE / Varsom.no</strong> on the <strong>{pd.to_datetime(ar["forecast"].get("PublishTime", "NA")).strftime("%Y-%m-%d %H:%M")} UTC</strong>. It is valid for the <strong>{pd.to_datetime(ar["forecast"].get("ValidFrom", "NA")).strftime("%Y-%m-%d")}</strong>
+    <strong>{_format_oslo(datetime.now(UTC))}</strong> based on the avalanche forecast
+    published by <strong>NVE / Varsom.no</strong> on the <strong>{_format_oslo(_parse_nve_time(ar["forecast"].get("PublishTime")))}</strong>. It is valid for the <strong>{_format_oslo(_parse_nve_time(ar["forecast"].get("ValidFrom")), "%Y-%m-%d")}</strong>
     <br>
     {CREDIT} (<a href="{NLOD_URL}" target="_blank" rel="noopener noreferrer">NLOD</a>).
     <a href="{TERRAIN_MODEL_URL}" target="_blank" rel="noopener noreferrer">{TERRAIN_CREDIT}</a>.

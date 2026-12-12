@@ -48,8 +48,11 @@ def test_writes_json_for_each_day(tmp_path):
     for day in (0, 1):
         data = _load(tmp_path, day)
         assert data["version"] == 1
-        assert data["published"] == "2026-10-10T06:30:00Z"
-        assert data["validFrom"] == "2026-10-11T00:00:00Z"
+        # NVE's times are Norwegian, here in summer time (UTC+2).
+        assert data["published"] == "2026-10-10T04:30:00Z"
+        assert data["validFrom"] == "2026-10-10T22:00:00Z"
+        valid_from = pd.Timestamp(data["validFrom"]).tz_convert("Europe/Oslo")
+        assert valid_from.strftime("%Y-%m-%d %H:%M") == "2026-10-11 00:00"
         assert data["updated"].endswith("Z")
         assert [i["id"] for i in data["items"]] == ["7", "3"]
         assert [i["fill"] for i in data["items"]] == shape_gen.COLORS[:2]

@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import UTC, datetime
 
 import geopandas as gpd
 import pytest
@@ -69,8 +70,34 @@ def test_day_with_problems(tmp_path):
     assert "level-3.svg" in html and "Danger level 3 Considerable" in html
     assert html.count('class="legend-item"') == 2
     assert "Wet snow" in html and "Afternoon wet slides." in html
-    assert "<strong>2026-12-07 06:30 UTC</strong>" in html
+    assert "<strong>2026-12-07 06:30 CET</strong>" in html
+    assert "<strong>2026-12-07</strong>" in html
     assert 'href="https://varsom.no/x"' in html
+
+
+@pytest.mark.parametrize(
+    ("published", "shown"),
+    [
+        ("2026-04-20T15:35:16", "2026-04-20 15:35 CEST"),
+        ("2026-04-20T13:35:16+00:00", "2026-04-20 15:35 CEST"),
+    ],
+)
+def test_html_legend_is_in_norwegian_time(tmp_path, monkeypatch, published, shown):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 4, 20, 22, 30, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(shape_gen, "datetime", Clock)
+    forecast = dict(FORECAST, PublishTime=published, ValidFrom="2026-04-21T00:00:00")
+    run(tmp_path, {0: result(gdf=None, forecast=forecast)})
+    html = (tmp_path / "meta" / "avalanche-forecast-0" / "legend.html").read_text(
+        encoding="utf-8"
+    )
+    assert "<strong>2026-04-21 00:30 CEST</strong>" in html  # updated
+    assert f"<strong>{shown}</strong>" in html  # published
+    assert "<strong>2026-04-21</strong>" in html  # valid for
+    assert "UTC" not in html
 
 
 def test_every_output_credits_the_data_providers(tmp_path):
@@ -141,16 +168,14 @@ def test_style_failure_is_logged(tmp_path):
     assert (tmp_path / "meta" / "avalanche-forecast-0" / "legend.json").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug: the HTML legend formats PublishTime/ValidFrom with strftime, which fails on NaT, "
-    "so a forecast without a publish time gets no legend at all (the JSON legend handles it)",
-)
-def test_forecast_without_publish_time_still_gets_a_legend(tmp_path):
-    forecast = dict(FORECAST)
-    forecast.pop("PublishTime")
+@pytest.mark.parametrize("value", [None, "NA"])
+def test_forecast_without_times_still_gets_a_legend(tmp_path, value):
+    forecast = dict(FORECAST, PublishTime=value, ValidFrom=value)
     run(tmp_path, {0: result(gdf=None, forecast=forecast)})
-    assert (tmp_path / "meta" / "avalanche-forecast-0" / "legend.json").exists()
+    legend_dir = tmp_path / "meta" / "avalanche-forecast-0"
+    html = (legend_dir / "legend.html").read_text(encoding="utf-8")
+    assert html.count("<strong>unknown</strong>") == 2
+    assert (legend_dir / "legend.json").exists()
 
 
 # --- write_json_atomic ----------------------------------------------------------------------
@@ -187,3 +212,19 @@ def test_write_json_atomic_when_the_temp_file_is_already_gone(tmp_path, monkeypa
 def test_timezone_aware_timestamps_are_converted_to_utc():
     assert shape_gen._iso_utc("2026-12-07T07:30:00+01:00") == "2026-12-07T06:30:00Z"
     assert shape_gen._iso_utc(None) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("2026-01-15T15:35:16", "2026-01-15T14:35:16Z"),  # winter, UTC+1
+        ("2026-04-20T15:35:16", "2026-04-20T13:35:16Z"),  # summer, UTC+2
+        ("2026-04-20T00:00:00", "2026-04-19T22:00:00Z"),
+        ("2026-10-25T02:30:00", "2026-10-25T00:30:00Z"),  # hour that occurs twice
+        ("2026-03-29T02:30:00", "2026-03-29T01:00:00Z"),  # hour that does not exist
+        ("NA", None),
+        ("not a time", None),
+    ],
+)
+def test_timestamps_without_an_offset_are_norwegian_time(value, expected):
+    assert shape_gen._iso_utc(value) == expected
