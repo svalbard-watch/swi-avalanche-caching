@@ -73,6 +73,27 @@ def test_day_with_problems(tmp_path):
     assert 'href="https://varsom.no/x"' in html
 
 
+def test_every_output_credits_the_data_providers(tmp_path):
+    run(tmp_path, {0: result()})
+    legend_dir = tmp_path / "meta" / "avalanche-forecast-0"
+    xml = (tmp_path / "data" / "avalanche-forecast-0" / "0.xml").read_text("utf-8")
+    html = (legend_dir / "legend.html").read_text("utf-8")
+    links = json.loads((legend_dir / "legend.json").read_text("utf-8"))["links"]
+
+    assert f"<![CDATA[{shape_gen.ATTRIBUTION}]]>" in xml
+    for text in (shape_gen.CREDIT, shape_gen.TERRAIN_CREDIT, shape_gen.NLOD_URL):
+        assert text in html
+    assert [link["url"] for link in links] == [
+        "https://varsom.no/x",
+        shape_gen.NLOD_URL,
+        shape_gen.TERRAIN_MODEL_URL,
+    ]
+    assert "Svalbard Watch" in links[1]["label"]
+    assert "Norwegian Polar Institute" in links[2]["label"]
+    for document in (xml, html, json.dumps(links)):
+        assert "Meteorological" not in document and "Met Norway" not in document
+
+
 def test_day_without_problems_has_a_style_without_rules(tmp_path):
     run(tmp_path, {1: result(gdf=None, legend=None)})
     layer = tmp_path / "data" / "avalanche-forecast-1"
