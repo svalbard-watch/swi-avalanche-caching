@@ -57,12 +57,10 @@ def test_writes_json_for_each_day(tmp_path):
         assert data["summary"]["level"] == 3
         assert data["summary"]["levelName"] == "3 Considerable"
         assert data["summary"]["iconUrl"].endswith("level-3.svg")
-        assert data["links"] == [
-            {
-                "label": "View on Varsom",
-                "url": "https://www.varsom.no/snoskredvarsling/",
-            }
-        ]
+        assert data["links"][0] == {
+            "label": "View on Varsom",
+            "url": "https://www.varsom.no/snoskredvarsling/",
+        }
 
 
 def test_no_problems_gives_empty_items(tmp_path):
@@ -73,6 +71,7 @@ def test_no_problems_gives_empty_items(tmp_path):
     data = _load(tmp_path, 0)
     assert data["items"] == []
     assert data["summary"]["level"] is None
+    assert data["summary"]["iconUrl"].endswith("level-0.svg")
     assert data["summary"]["text"] == "Wind slabs in lee slopes."
 
 

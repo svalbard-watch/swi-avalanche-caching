@@ -19,6 +19,15 @@ COLORS = [
     "#8D8D8D",
 ]
 
+NLOD_URL = "https://data.norge.no/nlod/en/2.0"
+# The Norwegian Polar Institute terrain model that the shapes are cut from
+TERRAIN_MODEL_URL = "https://doi.org/10.21334/npolar.2014.dce53a47"
+CREDIT = "Svalbard Watch, with data from NVE / Varsom.no"
+TERRAIN_CREDIT = "Terrain model: Norwegian Polar Institute (CC BY 4.0)"
+ATTRIBUTION = (
+    "Svalbard Watch, with data from NVE / Varsom.no and the Norwegian Polar Institute"
+)
+
 
 def _iso_utc(value: Any) -> str | None:
     """Format a timestamp as UTC ISO 8601 with a Z suffix, or None if unusable."""
@@ -52,6 +61,10 @@ def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:
     ]
 
     links = [{"label": "View on Varsom", "url": ar["url"]}] if ar.get("url") else []
+    links += [
+        {"label": f"{CREDIT} (NLOD)", "url": NLOD_URL},
+        {"label": TERRAIN_CREDIT, "url": TERRAIN_MODEL_URL},
+    ]
 
     return {
         "version": 1,
@@ -64,7 +77,7 @@ def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:
             "level": level,
             "levelName": level_name,
             "text": forecast.get("MainText"),
-            "iconUrl": f"https://www.varsom.no/Content/Images/AvalancheDangerLevels/level-{level_token or 0}.svg",
+            "iconUrl": f"https://www.varsom.no/Content/Images/AvalancheDangerLevels/level-{level or 0}.svg",
         },
         "links": links,
     }
@@ -133,14 +146,14 @@ def create_shape_legend(
                     continue
 
             # Generate mapnik XML file
-            mapnik_file_xml = """<?xml version="1.0" encoding="utf-8"?>
+            mapnik_file_xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE Map[]>
 <Map srs="+proj=merc +a=6378137 +b=6378137 +lat_ts=0.0 +lon_0=0.0 +x_0=0.0 +y_0=0.0 +k=1.0 +units=m +nadgrids=@null +wktext +no_defs +over">
   <Parameters>
     <Parameter name="bounds">0,50,50,90</Parameter>
     <Parameter name="format"><![CDATA[png8]]></Parameter>
     <Parameter name="name"><![CDATA[Avalanche Forecast]]></Parameter>
-    <Parameter name="attribution"><![CDATA[Met Norway & Varsom]]></Parameter>
+    <Parameter name="attribution"><![CDATA[{ATTRIBUTION}]]></Parameter>
     <Parameter name="tilejson"><![CDATA[2.0.0]]></Parameter>
     <Parameter name="scheme"><![CDATA[xyz]]></Parameter>
   </Parameters>
@@ -230,9 +243,12 @@ def create_shape_legend(
     
     This layer was updated on
     <strong>{datetime.now(UTC).strftime("%Y-%m-%d %H:%M")} UTC</strong> based on the avalanche forecast
-    published by <strong>Varsom.no</strong> and the <strong>Norwegian Meteorological Institute</strong> on the <strong>{pd.to_datetime(ar["forecast"].get("PublishTime", "NA")).strftime("%Y-%m-%d %H:%M")} UTC</strong>. It is valid for the <strong>{pd.to_datetime(ar["forecast"].get("ValidFrom", "NA")).strftime("%Y-%m-%d")}</strong>
+    published by <strong>NVE / Varsom.no</strong> on the <strong>{pd.to_datetime(ar["forecast"].get("PublishTime", "NA")).strftime("%Y-%m-%d %H:%M")} UTC</strong>. It is valid for the <strong>{pd.to_datetime(ar["forecast"].get("ValidFrom", "NA")).strftime("%Y-%m-%d")}</strong>
     <br>
-    
+    {CREDIT} (<a href="{NLOD_URL}" target="_blank" rel="noopener noreferrer">NLOD</a>).
+    <a href="{TERRAIN_MODEL_URL}" target="_blank" rel="noopener noreferrer">{TERRAIN_CREDIT}</a>.
+    <br>
+
     <a href="{ar.get("url", "#")}" target="_blank" rel="noopener noreferrer">
         View on Varsom →
     </a>
