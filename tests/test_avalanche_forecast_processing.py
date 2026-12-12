@@ -251,20 +251,42 @@ def test_forecast_layer_shapes(loaded):
     assert results[1]["url"].endswith("/2026-12-08")
 
 
-@pytest.mark.parametrize("fill, e1, e2", [(2, None, 500), (3, 300, 500)])
-def test_height_fill_below_and_between(loaded, fill, e1, e2):
+# The pyramid's south face loses 35 m every 50 m from 1000 m: a height in metres for a northing
+def height(y):
+    return 1000 - 35 * (APEX_Y - y) / 50
+
+
+@pytest.mark.parametrize(
+    "fill, first, second, legend, lowest, highest, gap",
+    [
+        (0, 300, 500, (None, None), 300, 1000, None),
+        (1, 600, 600, (600, None), 600, 1000, None),
+        (1, 0, 0, (None, None), 300, 1000, None),
+        (2, 500, 500, (None, 500), 300, 500, None),
+        (3, 800, 500, (500, 800), 300, 1000, 650),
+        (4, 800, 500, (500, 800), 500, 800, None),
+        (4, 800, 100, (100, 800), 300, 800, None),  # published by NVE on 2026-04-21
+        (9, 800, 500, (None, None), 300, 1000, None),  # unknown: keep everything
+    ],
+)
+def test_exposed_heights(loaded, fill, first, second, legend, lowest, highest, gap):
     region = loaded.get_region("3003")
     region["forecast"] = {
         0: forecast(
             "2026-12-07T00:00:00",
             "2026-12-07T06:30:00",
-            [problem("Wet snow", "00001000", fill=fill, e1=300, e2=500)],
+            [problem("Wet snow", "00001000", fill=fill, e1=first, e2=second)],
         )
     }
     results = loaded._create_forecast_layer_region_shape(region)
-    assert (results[0]["legend"][0]["e1"], results[0]["legend"][0]["e2"]) == (e1, e2)
+
+    assert (results[0]["legend"][0]["e1"], results[0]["legend"][0]["e2"]) == legend
     south = results[0]["gdf"].union_all()
-    assert south.bounds[3] < APEX_Y - 400  # south face, 500 m and lower: 15+ pixels out
+    # The foot of the pyramid is at 300 m, and shapes are simplified by about a pixel
+    assert height(south.bounds[1]) == pytest.approx(lowest, abs=60)
+    assert height(south.bounds[3]) == pytest.approx(highest, abs=60)
+    if gap:
+        assert not south.intersects(Point(APEX_X, APEX_Y - (1000 - gap) * 50 / 35))
 
 
 def test_no_rating_has_no_shapes(loaded):
@@ -322,16 +344,16 @@ def test_geojson_layer_with_problems(loaded, workdir, working_get_cmap):
     assert 15 < lon < 17 and 78 < lat < 79  # reprojected to WGS 84
 
 
-@pytest.mark.parametrize("fill", [2, 3])
+@pytest.mark.parametrize("fill, first, second", [(2, 500, 500), (4, 500, 300)])
 def test_geojson_layer_below_or_between_heights(
-    loaded, workdir, working_get_cmap, fill
+    loaded, workdir, working_get_cmap, fill, first, second
 ):
     region = loaded.get_region("3003")
     region["forecast"] = {
         0: forecast(
             "2026-12-07T00:00:00",
             "2026-12-07T06:30:00",
-            [problem("Wet snow", "00001000", fill=fill, e1=300, e2=500)],
+            [problem("Wet snow", "00001000", fill=fill, e1=first, e2=second)],
         )
     }
     loaded._create_forecast_layer_region(region)

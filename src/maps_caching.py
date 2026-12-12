@@ -342,6 +342,7 @@ class MapsCaching:
         orientations=None,
         elevation_start=None,
         elevation_end=None,
+        outside=False,
     ):
         """
         Creates a shapefile containing smoothed polygons that represent areas within a specified steepness range.
@@ -359,6 +360,8 @@ class MapsCaching:
             orientations (str or list of str, optional): The orientation(s) to filter the contours by.
             elevation_start (float, optional): The minimum elevation value in meters.
             elevation_end (float, optional): The maximum elevation value in meters.
+            outside (bool, optional): Keep the terrain below elevation_start and above
+                elevation_end instead of the band between them. Needs both heights.
 
         Returns:
             str or None: The file path of the created contour shapefile if successful, or None if creation failed.
@@ -397,10 +400,16 @@ class MapsCaching:
                 if elevation_start is not None or elevation_end is not None:
                     with rasterio.open(self.DEM_path) as src_dem:
                         elevation = src_dem.read(1)
-                        if elevation_start is not None:
-                            mask = mask & (elevation >= elevation_start)
-                        if elevation_end is not None:
-                            mask = mask & (elevation <= elevation_end)
+                        if outside:
+                            mask = mask & (
+                                (elevation <= elevation_start)
+                                | (elevation >= elevation_end)
+                            )
+                        else:
+                            if elevation_start is not None:
+                                mask = mask & (elevation >= elevation_start)
+                            if elevation_end is not None:
+                                mask = mask & (elevation <= elevation_end)
 
                 shapes_gen = shapes(
                     mask.astype(np.uint8), mask=mask, transform=src_steepness.transform
@@ -436,6 +445,7 @@ class MapsCaching:
                     orientations,
                     elevation_start,
                     elevation_end,
+                    outside,
                 )
                 contour_path = os.path.join(self.path, "managed", contour_filename)
                 gdf.to_file(contour_path, driver="ESRI Shapefile")
@@ -458,9 +468,10 @@ class MapsCaching:
         orientations,
         elevation_start,
         elevation_end,
+        outside=False,
     ):
         """Name of the cached contour file for one terrain selection."""
-        return f"{res}_steepness_contour_{min_steepness}_{max_steepness}_{'_'.join(sorted(orientations)) if orientations else ''}_{elevation_start or ''}_{elevation_end or ''}_v{CONTOUR_VERSION}.shp"
+        return f"{res}_steepness_contour_{min_steepness}_{max_steepness}_{'_'.join(sorted(orientations)) if orientations else ''}_{'' if elevation_start is None else elevation_start}_{'' if elevation_end is None else elevation_end}{'_outside' if outside else ''}_v{CONTOUR_VERSION}.shp"
 
     def _compute_aspect_raster(self, res="DTM50"):
         """
@@ -606,6 +617,7 @@ class MapsCaching:
         orientations=None,
         elevation_start=None,
         elevation_end=None,
+        outside=False,
     ):
         """
         Retrieves the file path to the steepness contour shapefile, creating it if necessary.
@@ -621,6 +633,8 @@ class MapsCaching:
             orientations (list of str, optional): The list of orientations to filter the contours by.
             elevation_start (float, optional): The minimum elevation value in meters.
             elevation_end (float, optional): The maximum elevation value in meters.
+            outside (bool, optional): Keep the terrain below elevation_start and above
+                elevation_end instead of the band between them. Needs both heights.
 
         Returns:
             str or None: The file path to the steepness contour shapefile if available or successfully created. Returns None if
@@ -633,6 +647,7 @@ class MapsCaching:
             orientations,
             elevation_start,
             elevation_end,
+            outside,
         )
         contour_path = os.path.join(self.path, "managed", contour_filename)
 
@@ -649,6 +664,7 @@ class MapsCaching:
                 orientations,
                 elevation_start,
                 elevation_end,
+                outside,
             )
         else:
             self.logger.info(f"Steepness contour already exists at {contour_path}")

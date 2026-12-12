@@ -286,6 +286,31 @@ def test_open_elevation_bands(maps, start, end):
         )
 
 
+def test_outside_band_keeps_the_top_and_the_bottom(maps):
+    # Below 400 m is 18+ pixels out, above 860 m is within 4 pixels of the apex
+    gdf = contour(
+        maps.get_steepness_contour(
+            25, 65, elevation_start=400, elevation_end=860, outside=True
+        )
+    )
+    area = gdf.union_all()
+    assert area.intersects(Point(APEX_X, APEX_Y + 2 * RES).buffer(RES))
+    assert area.intersects(Point(APEX_X, APEX_Y + 19 * RES).buffer(RES))
+    assert not area.intersects(FACE_POINTS["N"])  # 12 pixels out, 580 m
+
+
+def test_zero_metres_and_no_bound_are_cached_apart(maps):
+    names = {
+        maps.get_steepness_contour(25, 65, elevation_end=0),
+        maps.get_steepness_contour(25, 65),
+        maps.get_steepness_contour(25, 65, elevation_start=400, elevation_end=860),
+        maps.get_steepness_contour(
+            25, 65, elevation_start=400, elevation_end=860, outside=True
+        ),
+    }
+    assert len(names) == 4
+
+
 def test_existing_contour_is_reused(maps, managed, monkeypatch):
     first = maps.get_steepness_contour(25, 65, orientations=["N"])
     monkeypatch.setattr(maps, "_create_steepness_contour", pytest.fail)

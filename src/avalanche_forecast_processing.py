@@ -17,6 +17,32 @@ from shapely.ops import transform
 from src.maps_caching import MapsCaching
 
 
+def _elevation_band(problem):
+    """
+    The get_steepness_contour elevation arguments for one avalanche problem.
+
+    NVE's ExposedHeightFill says which part of the mountain is exposed: 1 above ExposedHeight1,
+    2 below it, 3 above and below the two heights, 4 between them. ExposedHeight1 is the upper
+    height when there are two. 0 means no height is given.
+    """
+    fill = problem["ExposedHeightFill"]
+    first, second = problem["ExposedHeight1"], problem["ExposedHeight2"]
+    start, end, outside = None, None, False
+
+    if fill == 1:
+        start = first or None  # "above 0 m" is the whole mountain
+    elif fill == 2:
+        end = first
+    elif fill in (3, 4):
+        start, end = sorted((first, second))
+        outside = fill == 3
+    elif fill != 0:
+        # Showing too much terrain is the safer mistake
+        logger.warning(f"Unknown ExposedHeightFill {fill}: keeping all heights")
+
+    return {"elevation_start": start, "elevation_end": end, "outside": outside}
+
+
 class AvalancheForecastProcessing:
     """
     A class to process and visualize avalanche forecast data for specified regions.
@@ -517,22 +543,10 @@ class AvalancheForecastProcessing:
                         self.logger.info(
                             f"Orientation list for date = {date} - {orientation_list}"
                         )
-                        e1, e2 = problem["ExposedHeight1"], problem["ExposedHeight2"]
-                        h_fill = problem["ExposedHeightFill"]
-
-                        if h_fill == 0:
-                            e1, e2 = None, None
-                        elif h_fill == 1:
-                            e2 = None
-                        elif h_fill == 2:
-                            e1 = None
+                        band = _elevation_band(problem)
 
                         shape_path = self.maps_cache.get_steepness_contour(
-                            25,
-                            65,
-                            orientations=orientation_list,
-                            elevation_start=e1,
-                            elevation_end=e2,
+                            25, 65, orientations=orientation_list, **band
                         )
 
                         gdf_dict_list.append(
@@ -640,22 +654,10 @@ class AvalancheForecastProcessing:
                         self.logger.info(
                             f"Orientation list for date = {date} - {orientation_list}"
                         )
-                        e1, e2 = problem["ExposedHeight1"], problem["ExposedHeight2"]
-                        h_fill = problem["ExposedHeightFill"]
-
-                        if h_fill == 0:
-                            e1, e2 = None, None
-                        elif h_fill == 1:
-                            e2 = None
-                        elif h_fill == 2:
-                            e1 = None
+                        band = _elevation_band(problem)
 
                         shape_path = self.maps_cache.get_steepness_contour(
-                            25,
-                            65,
-                            orientations=orientation_list,
-                            elevation_start=e1,
-                            elevation_end=e2,
+                            25, 65, orientations=orientation_list, **band
                         )
 
                         # Get the GeoDataFrame
@@ -676,8 +678,8 @@ class AvalancheForecastProcessing:
                             "cause_name": problem["AvalCauseName"],
                             "orientation_str": " ".join(orientation_list),
                             "orientation_bin": problem["ValidExpositions"],
-                            "e1": e1,
-                            "e2": e2,
+                            "e1": band["elevation_start"],
+                            "e2": band["elevation_end"],
                         }
 
                         # Increment the problem_id
