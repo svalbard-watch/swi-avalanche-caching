@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.3](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.2...0.3.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump googleapis/release-please-action ([#52](https://github.com/svalbard-watch/swi-avalanche-caching/issues/52)) ([ea9e897](https://github.com/svalbard-watch/swi-avalanche-caching/commit/ea9e897442064ec19651becdc07f061b0238cd64))
+* **deps:** bump soupsieve from 3.0.1 to 4.0 ([fd9db3c](https://github.com/svalbard-watch/swi-avalanche-caching/commit/fd9db3c6e231a9bd6711b79dcec2dab69e7fd6d5))
+* **deps:** bump soupsieve from 3.0.1 to 4.0 ([4c4f222](https://github.com/svalbard-watch/swi-avalanche-caching/commit/4c4f222586fb99613e66974c78cb435e29d5d797))
+* **deps:** bump tornado from 6.6 to 6.6.1 ([#53](https://github.com/svalbard-watch/swi-avalanche-caching/issues/53)) ([86566e2](https://github.com/svalbard-watch/swi-avalanche-caching/commit/86566e27cfe33e97487a3d54cd5104d24d09a2c3))
+* read NVE timestamps as Norwegian time ([3a819dd](https://github.com/svalbard-watch/swi-avalanche-caching/commit/3a819dd7d41a4f2b116d9e21534ab29a1cea4edf))
+* read NVE timestamps as Norwegian time in legend.json ([cd56db4](https://github.com/svalbard-watch/swi-avalanche-caching/commit/cd56db41241bb982bb72f6e26e82897eda3e594d))
+* show the HTML legend in Norwegian time (CET/CEST) ([a34eba9](https://github.com/svalbard-watch/swi-avalanche-caching/commit/a34eba971c82521a8c5db2a67485b858b294ba7a))
+* write the legend when a forecast has no publish time ([ea282dc](https://github.com/svalbard-watch/swi-avalanche-caching/commit/ea282dcd855a04fb204c9e4d1c3c142af210331f))
+
 ## [0.3.2](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.1...0.3.2) (2026-12-12)
 
 
