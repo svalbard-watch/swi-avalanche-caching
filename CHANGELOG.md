@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.4](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.3...0.3.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **docker:** base image swi-cron-base 1.0.3-py3.14 (shadow 4.17.5, CVE-2026-150246) ([0d7625e](https://github.com/svalbard-watch/swi-avalanche-caching/commit/0d7625ea459eb0958e0e2a4a39d3f09d7a3f78b7))
+* **docker:** base image swi-cron-base 1.0.3-py3.14 (shadow 4.17.5, CVE-2026-150246) ([36f79dd](https://github.com/svalbard-watch/swi-avalanche-caching/commit/36f79ddeb5b67a1784e0f637546c5b961342b519))
+
 ## [0.3.3](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.2...0.3.3) (2026-12-14)
 
 
