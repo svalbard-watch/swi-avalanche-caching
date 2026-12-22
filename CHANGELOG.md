@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.5](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.4...0.3.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump the weekly-deps group with 2 updates ([#58](https://github.com/svalbard-watch/swi-avalanche-caching/issues/58)) ([2720788](https://github.com/svalbard-watch/swi-avalanche-caching/commit/2720788a77d9074fe517d8cc296bf288bc72caa3))
+* **legend:** escape NVE's text in legend.html, keep only http(s) links ([7895f4c](https://github.com/svalbard-watch/swi-avalanche-caching/commit/7895f4c97bcc1151040e49336ef92ea6bc3fc4ff))
+* **legend:** escape NVE's text in legend.html, keep only http(s) links ([42ca979](https://github.com/svalbard-watch/swi-avalanche-caching/commit/42ca979282291dd114169260b55a923359e75a81)), refs [#60](https://github.com/svalbard-watch/swi-avalanche-caching/issues/60)
+
 ## [0.3.4](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.3...0.3.4) (2026-12-20)
 
 
