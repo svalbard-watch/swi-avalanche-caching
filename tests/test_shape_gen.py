@@ -228,3 +228,60 @@ def test_timezone_aware_timestamps_are_converted_to_utc():
 )
 def test_timestamps_without_an_offset_are_norwegian_time(value, expected):
     assert shape_gen._iso_utc(value) == expected
+
+
+HOSTILE = '<script>alert("x")</script>'
+
+
+def test_html_legend_escapes_the_bulletin_text(tmp_path):
+    forecast = dict(
+        FORECAST,
+        DangerLevelName=f'3 "><img src=x onerror=alert(1)> {HOSTILE}',
+        MainText=f"Wind slabs & {HOSTILE}",
+    )
+    legend = {0: {"label": f"Slab {HOSTILE}", "description": f"<b>bold</b> {HOSTILE}"}}
+    run(tmp_path, {0: result(forecast=forecast, legend=legend)})
+    html = (tmp_path / "meta" / "avalanche-forecast-0" / "legend.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert "<script>" not in html and "<b>bold</b>" not in html
+    assert "<img src=x" not in html
+    assert "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;" in html
+    assert "Wind slabs &amp; " in html
+    assert "Slab &lt;script&gt;" in html
+    # The icon URL only ever takes the level number.
+    assert "level-3.svg" in html
+
+
+@pytest.mark.parametrize(
+    "url", ["javascript:alert(1)", "data:text/html,hi", "//evil.example/x", "", None]
+)
+def test_only_an_http_bulletin_link_is_kept(tmp_path, url):
+    run(tmp_path, {0: result(url=url)})
+    legend_dir = tmp_path / "meta" / "avalanche-forecast-0"
+    html = (legend_dir / "legend.html").read_text(encoding="utf-8")
+    assert "View on Varsom" not in html
+    if url:
+        assert url not in html
+    links = json.loads((legend_dir / "legend.json").read_text("utf-8"))["links"]
+    assert "View on Varsom" not in [link["label"] for link in links]
+
+
+def test_the_bulletin_link_is_escaped(tmp_path):
+    run(tmp_path, {0: result(url='https://varsom.no/x?a=1&b="2"')})
+    html = (tmp_path / "meta" / "avalanche-forecast-0" / "legend.html").read_text(
+        encoding="utf-8"
+    )
+    assert 'href="https://varsom.no/x?a=1&amp;b=&quot;2&quot;"' in html
+
+
+def test_an_unknown_danger_level_shows_level_zero(tmp_path):
+    run(
+        tmp_path,
+        {0: result(forecast=dict(FORECAST, DangerLevelName="../../evil Not rated"))},
+    )
+    html = (tmp_path / "meta" / "avalanche-forecast-0" / "legend.html").read_text(
+        encoding="utf-8"
+    )
+    assert "level-0.svg" in html and "../../evil" not in html.split("Danger level")[0]

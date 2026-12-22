@@ -2,7 +2,9 @@ import json
 import os
 import tempfile
 from datetime import UTC, datetime
+from html import escape
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -59,12 +61,26 @@ def _format_oslo(ts: datetime | None, pattern: str = "%Y-%m-%d %H:%M %Z") -> str
     return "unknown" if ts is None else ts.astimezone(OSLO).strftime(pattern)
 
 
+def _danger_level(level_name: Any) -> int | None:
+    """The number NVE's danger level name starts with ("3 Considerable" -> 3), or None."""
+    token = level_name.split(" ")[0] if isinstance(level_name, str) else ""
+    return int(token) if token.isdigit() else None
+
+
+def _http_url(value: Any) -> str | None:
+    """`value` when it is an absolute http(s) URL, otherwise None (javascript:, data:...)."""
+    if not isinstance(value, str):
+        return None
+    url = value.strip()
+    parts = urlsplit(url)
+    return url if parts.scheme.lower() in ("http", "https") and parts.netloc else None
+
+
 def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:
     """Build the JSON legend (schema version 1) for one forecast day."""
     forecast = ar["forecast"]
     level_name = forecast.get("DangerLevelName")
-    level_token = (level_name or "").split(" ")[0]
-    level = int(level_token) if level_token.isdigit() else None
+    level = _danger_level(level_name)
 
     items = [
         {
@@ -78,7 +94,8 @@ def build_legend_json(ar: dict[str, Any], updated: datetime) -> dict[str, Any]:
         for i, (key, pb) in enumerate((ar.get("legend") or {}).items())
     ]
 
-    links = [{"label": "View on Varsom", "url": ar["url"]}] if ar.get("url") else []
+    bulletin_url = _http_url(ar.get("url"))
+    links = [{"label": "View on Varsom", "url": bulletin_url}] if bulletin_url else []
     links += [
         {"label": f"{CREDIT} (NLOD)", "url": NLOD_URL},
         {"label": TERRAIN_CREDIT, "url": TERRAIN_MODEL_URL},
@@ -178,6 +195,21 @@ def create_shape_legend(
   <Style name="avalanche_style_simple">
 """
 
+            # NVE's text goes into the HTML escaped, and the bulletin link only when it is
+            # an http(s) URL: the legend is shown by the app, so it must never carry markup.
+            forecast = ar["forecast"]
+            level_name = forecast.get("DangerLevelName") or "Not Rated / NA"
+            level = _danger_level(level_name) or 0
+            main_text = forecast.get("MainText") or "NA"
+            bulletin_url = _http_url(ar.get("url"))
+            bulletin_link = (
+                f'''<a href="{escape(bulletin_url)}" target="_blank" rel="noopener noreferrer">
+        View on Varsom →
+    </a>'''
+                if bulletin_url
+                else ""
+            )
+
             # Generate legend HTML with minimal CSS
             legend_file_html = f"""
 <!DOCTYPE html>
@@ -213,10 +245,10 @@ def create_shape_legend(
 <body>
     <div>
         <div class="danger-level">
-            <img src="https://www.varsom.no/Content/Images/AvalancheDangerLevels/level-{ar["forecast"].get("DangerLevelName", "0").split(" ")[0]}.svg" class="danger-icon">
+            <img src="https://www.varsom.no/Content/Images/AvalancheDangerLevels/level-{level}.svg" class="danger-icon">
             <div>
-                <div class="legend-label">Danger level {ar["forecast"].get("DangerLevelName", "Not Rated / NA")}</div>
-                <div>{ar["forecast"].get("MainText", "NA")}</div>
+                <div class="legend-label">Danger level {escape(str(level_name))}</div>
+                <div>{escape(str(main_text))}</div>
             </div>
         </div>
 """
@@ -238,8 +270,8 @@ def create_shape_legend(
     <div class="legend-item">
         <div class="legend-color" style="background-color: {color}; opacity: 0.5; border: 1px solid #998100;"></div>
         <div>
-            <div class="legend-label">{pb.get("label", "Unknown")}</div>
-            <div>{pb.get("description", "Unknown")}</div>
+            <div class="legend-label">{escape(str(pb.get("label", "Unknown")))}</div>
+            <div>{escape(str(pb.get("description", "Unknown")))}</div>
         </div>
     </div>
     """
@@ -267,9 +299,7 @@ def create_shape_legend(
     <a href="{TERRAIN_MODEL_URL}" target="_blank" rel="noopener noreferrer">{TERRAIN_CREDIT}</a>.
     <br>
 
-    <a href="{ar.get("url", "#")}" target="_blank" rel="noopener noreferrer">
-        View on Varsom →
-    </a>
+    {bulletin_link}
 </div>
 </body>
 </html>
