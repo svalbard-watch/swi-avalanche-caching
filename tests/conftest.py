@@ -104,6 +104,7 @@ def http(monkeypatch):
 
     router = Router()
     monkeypatch.setattr(requests, "get", router.get)
+    monkeypatch.setattr(requests, "post", router.get)
     return router
 
 

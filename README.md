@@ -52,9 +52,23 @@ The script generates:
 
 ## Environment Variables
 
-- `SWI_AVALANCHE_MONITORING_ENDPOINT`: URL endpoint for monitoring status updates (run/fail/complete)
+- `SWI_AVALANCHE_MONITORING_ENDPOINT`: the job's URL at a monitoring service, see [Monitoring](#monitoring). Unset: nothing is reported
 - `DOCKER-CRON`: When set, keeps container running after execution for manual re-runs
 
+
+## Monitoring
+
+With `SWI_AVALANCHE_MONITORING_ENDPOINT` set, the job reports its start and how it ended. The calls depend on the URL:
+
+| Service | URL | Start | Success | Failure |
+|---|---|---|---|---|
+| Cronitor (now Monitor.io) | `https://cronitor.link/p/<key>/<job>` | `?state=run` | `?state=complete` | `?state=fail&message=...` |
+| OneUptime | `https://<host>/heartbeat/<key>` | `/start` | the URL itself | `/fail`, with the error as the body |
+| any other | any | no call | the URL itself | no call |
+
+The OneUptime calls match its Cron Job monitor ([OneUptime#12127](https://github.com/OneUptime/oneuptime/pull/12127)). A version without it knows only the URL itself, so a start or a failure gets a 404 there, and the missing success raises the alert.
+
+A call has a timeout of 10 seconds. If the monitoring service is down, the job still runs and publishes its data.
 
 ## Volume Mounting
 
