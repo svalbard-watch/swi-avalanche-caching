@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.6](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.5...0.3.6) (2026-12-25)
+
+
+### Bug Fixes
+
+* run the job even when the monitoring service is down ([9e99e9d](https://github.com/svalbard-watch/swi-avalanche-caching/commit/9e99e9d1cfc2dc7b1d84ca4c8e8de629b5edbc2b))
+* run the job even when the monitoring service is down ([9ca5faa](https://github.com/svalbard-watch/swi-avalanche-caching/commit/9ca5faa55ea38262d874a687a39880c01d18c920))
+
 ## [0.3.5](https://github.com/svalbard-watch/swi-avalanche-caching/compare/0.3.4...0.3.5) (2026-12-22)
 
 
