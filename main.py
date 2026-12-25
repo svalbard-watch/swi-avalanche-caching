@@ -1,8 +1,8 @@
 import os
 
-import requests
 from loguru import logger
 
+from src import monitoring
 from src.avalanche_forecast_processing import AvalancheForecastProcessing
 from src.shape_gen import create_shape_legend
 
@@ -14,18 +14,8 @@ def touch(path):
         os.utime(path, None)
 
 
-def monitoring(endpoint, status="complete", msg=None):
-    if endpoint:
-        r = f"{endpoint}?{f'state={status}'}{f'&msg={msg}' if msg else ''}"
-        response = requests.get(r)
-        logger.info(f"GET request to {r} returned status code: {response.status_code}")
-    else:
-        logger.warning("SWI_AVALANCHE_MONITORING_ENDPOINT environment variable not set")
-
-
 def main():
-    endpoint = os.getenv("SWI_AVALANCHE_MONITORING_ENDPOINT")
-    monitoring(endpoint, status="run")
+    monitoring.report(monitoring.RUN)
 
     try:
         afp = AvalancheForecastProcessing()
@@ -39,10 +29,11 @@ def main():
 
         touch("./data/reload.trigger")
 
-        monitoring(endpoint)
+        monitoring.report(monitoring.COMPLETE)
 
     except Exception as e:
-        monitoring(endpoint, status="fail", msg=e)
+        logger.exception("The avalanche job failed")
+        monitoring.report(monitoring.FAIL, e)
 
 
 if __name__ == "__main__":
